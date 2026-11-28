@@ -179,17 +179,17 @@ export type TapName = (typeof Taps)[keyof typeof Taps];
 export const screen = (name: string) => posthog?.screen(name);
 export const flush = async () => posthog?.flush();
 
-/** Never pass names, emails or free text: the user id is the only personal data we send. */
+/** Never pass names, emails or free text: events carry no personal data (the email lives only on the person, see syncIdentity). */
 export const track = (event: Event, properties?: Record<string, string | number | boolean>) => posthog?.capture(event, properties);
 
 /** `Tap` sends this for every press; a raw Pressable or Switch calls it itself. */
 export const trackTap = (name: TapName, properties?: Record<string, string | boolean>) => track(Events.tap, { name, ...properties });
 
-/** identify() merges the anonymous pre-sign-in events into the user; reset() starts a new anonymous id. */
-export function syncIdentity(previousId: string | null, userId: string | null) {
-  if (userId === previousId) return;
+/** identify() merges the anonymous pre-sign-in events into the user and sets their email person property; reset() starts a new anonymous id. */
+export function syncIdentity(previousId: string | null, user: { id: string; email: string } | null) {
+  if ((user?.id ?? null) === previousId) return;
   if (previousId) posthog?.reset();
-  if (userId) posthog?.identify(userId);
+  if (user) posthog?.identify(user.id, { $set: { email: user.email } });
 }
 
 /** Route pattern, not the URL: "/join/[code]" keeps invite codes and ids out of PostHog. */
