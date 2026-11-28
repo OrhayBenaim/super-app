@@ -31,7 +31,7 @@ function RootLayout() {
   useSentryNavigation();
   useSentryUser(session?.user.id);
   const { colors, radius, shadow } = useTheme();
-  useAnalytics(session?.user.id ?? null);
+  useAnalytics(session?.user ?? null);
   // The saved List copy belongs to the signed-in User: restore it (a copy for another User is thrown away), then keep saving.
   const userId = session?.user.id;
   useEffect(() => (userId ? keepSavedCopy(queryClient, userId) : undefined), [userId]);
