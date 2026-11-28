@@ -102,7 +102,7 @@ General
 - A rule the apps (api, dashboard, mobile) must agree on (limits, durations, pure logic) lives once in `packages/shared`, never copied.
   Erasable TS only (no enum), no dependencies, no Node or React Native imports; add each module to its `exports`.
 - All product analytics (screen views, taps, feature events) are captured by the mobile app through
-  `@/lib/analytics`, never the PostHog SDK directly; the API sends none. The distinct id is the better-auth `user.id`. Event properties carry ids, counts and enums only: no names, emails, item names or free text.
+  `@/lib/analytics`, never the PostHog SDK directly; the API sends none. The distinct id is the better-auth `user.id`; the user's `email` is set once as a person property (`syncIdentity`), and nowhere else. Event properties carry ids, counts and enums only: no names, emails, item names or free text.
   Event and tap names are never string literals at call sites: use the `as const` maps (`Events`, `Taps` in
   `@/lib/analytics`) and add new names there.
 - Secrets come from env only. List every new env var in the app's `.env.example` and in README.md.
