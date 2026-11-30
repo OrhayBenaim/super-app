@@ -81,8 +81,8 @@ function RootLayout() {
             <Stack.Screen name="quantity/[id]" options={sheet} />
             {/* No resize animation: on Android, the found Product and then its prices resized the sheet mid-animation, leaving it short and Add off-screen. */}
             <Stack.Screen name="scan" options={{ ...sheet, sheetResizeAnimationEnabled: false }} />
-            {/* Snap points: a long basket scrolls inside the sheet instead of running off-screen. */}
-            <Stack.Screen name="breakdown" options={{ ...sheet, sheetAllowedDetents: [0.6, 0.95] }} />
+            {/* One fixed height: with a second snap point, a scroll grew the sheet instead of scrolling the basket, and the content laid out at the taller height ran off-screen. */}
+            <Stack.Screen name="breakdown" options={{ ...sheet, sheetAllowedDetents: [0.6] }} />
             <Stack.Screen name="join/[code]" />
           </Stack.Protected>
           <Stack.Protected guard={!session}>
