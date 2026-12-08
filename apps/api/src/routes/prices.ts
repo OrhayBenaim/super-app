@@ -4,6 +4,8 @@ import { ID } from "@grocer/shared/ids";
 import { QUANTITY } from "@grocer/shared/quantity";
 import { SEARCH } from "@grocer/shared/search";
 import type { Db } from "#/db/index.ts";
+import { productsByCode } from "#/db/products.ts";
+import { chainSeeds } from "#/ingest/chains.ts";
 import { commonest, groupMembers, groupRefSchema } from "#/prices/groups.ts";
 import { requireUser, type AppEnv } from "#/middleware.ts";
 import { nearbyStores } from "#/prices/nearby.ts";
@@ -109,6 +111,11 @@ export function compareStores(db: Db, query: z.infer<typeof compareBody>, now: D
     }
     return best;
   };
+  // Weighed products go in a cart by the kilo; every other product in whole packs.
+  const weighed = new Set([
+    ...groups.flatMap((g) => g.members.filter((m) => m.isWeighted).map((m) => m.code)),
+    ...productsByCode(db, [...codes.keys()]).filter((p) => p.isWeighted).map((p) => p.code),
+  ]);
   const carried = new Set<string>();
   const stores = [...byStore.values()].map(({ row, distanceKm, prices }) => {
     const optionsOf = (code: string, quantity: number) => {
@@ -134,22 +141,37 @@ export function compareStores(db: Db, query: z.infer<typeof compareBody>, now: D
     });
     const have = new Set(items.map((i) => ("ref" in i ? i.ref : i.code)));
     have.forEach((k) => carried.add(k));
-    // The chain's online shop takes `barcode,quantity;...` (docs/research/price-data.md section 6): the products as priced
-    // here, chain-local codes left out (no shop knows them). Every group on the list, even one missing here, buys the
-    // product the chain's online store prices cheapest, by Shelf price (Promotions are the shop's to apply), or else the
-    // one bought here.
+    // The chain's online shop takes `code,quantity;...` (docs/research/price-data.md section 6): each line's product as
+    // priced here, so the cart holds what the breakdown shows. A group this store is missing, or whose product here no shop
+    // knows, buys the product the chain's online store prices cheapest, by Shelf price (Promotions are the shop's to apply).
+    const localCodes = chainSeeds.find((c) => c.ids[0] === row.chainId)?.localCodes;
+    /** The code the shop's cart link takes: a barcode, or the chain's own produce code where its shop knows it, unpadded. */
+    const shopCode = (code: string) => {
+      const [chain, local] = code.split(":");
+      if (local === undefined) return chain;
+      const own = localCodes ? /^7290000(\d{6})$/.exec(local)?.[1] : undefined;
+      return own && String(Number(own));
+    };
     const bought = new Map(groupLines.map(({ g }, j) => [g.ref, lines[products.length + j]!]));
     const onlinePrices = online.get(row.onlineStoreId ?? "");
-    const cart = [
-      ...lines.slice(0, products.length).map((l) => ({ ...l, packs: false })),
-      ...groups.flatMap((g) => {
-        const pick = onlinePick(g, onlinePrices) ?? bought.get(g.ref);
-        return pick ? [{ ...pick, packs: g.soldBy === "unit" }] : [];
+    const picks = [
+      ...lines.slice(0, products.length).map((l) => ({ key: l.code, pick: l })),
+      ...groups.map((g) => {
+        const here = bought.get(g.ref);
+        return { key: g.ref, pick: here && shopCode(here.code) ? here : onlinePick(g, onlinePrices) };
       }),
-    ]
-      .flatMap(({ code, quantity, packs }) => (code.includes(":") ? [] : [`${code},${packs ? Math.ceil(round2(quantity)) : round2(quantity)}`]));
+    ];
+    const cart = picks.flatMap(({ key, pick }) => {
+      const code = pick && shopCode(pick.code);
+      if (!pick || !code) return [];
+      // shortcut: Rami Levy divides a weighed product's quantity by its by_kilo_content when that is set (not in the
+      // price files); seen as 0 on every produce code checked 2026-12-09. Upgrade if a weighed line comes out empty.
+      const quantity = weighed.has(pick.code) ? round2(pick.quantity) : Math.ceil(round2(pick.quantity));
+      return [{ key, line: `${code},${quantity}` }];
+    });
     const { code: _c, price: _p, orderUrl, onlineStoreId: _o, ...store } = row;
     const fillsCart = cart.length > 0 && !!orderUrl?.includes("{items}");
+    const inCart = new Set(cart.map((c) => c.key));
     return {
       ...store,
       distanceKm: round2(distanceKm),
@@ -159,10 +181,10 @@ export function compareStores(db: Db, query: z.infer<typeof compareBody>, now: D
       missingCodes: asked.filter((k) => !have.has(k)),
       items,
       ...(priced.basket.length ? { basket: priced.basket } : {}),
-      orderUrl: orderUrl?.replace("{items}", fillsCart ? encodeURIComponent(cart.join(";")) : "") ?? null,
+      orderUrl: orderUrl?.replace("{items}", fillsCart ? encodeURIComponent(cart.map((c) => c.line).join(";")) : "") ?? null,
       fillsCart,
-      // the lines orderUrl puts in the cart: fewer than the list when chain-local codes (weighed produce) are left out
-      cartCount: fillsCart ? cart.length : 0,
+      // codes and group refs the cart link leaves out (none unless fillsCart): missing here and online, or no shop code
+      cartMissing: fillsCart ? asked.filter((k) => !inCart.has(k)) : [],
     };
   });
 

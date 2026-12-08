@@ -71,7 +71,7 @@ beforeAll(async () => {
 
 const near = `lat=${here.lat}&lng=${here.lng}&radiusKm=10`;
 const get = (path: string, auth = true) => app.request(path, { headers: auth ? { cookie } : {} });
-type Row = { chainName: string; storeName: string; distanceKm?: number; lat: number | null; lng: number | null; price: number; promoPrice: number | null; promoText: string | null };
+type Row = { chainName: string; storeName: string; address: string; city: string; distanceKm?: number; lat: number | null; lng: number | null; price: number; promoPrice: number | null; promoText: string | null };
 type Page = { product: Record<string, unknown>; stores: Row[] };
 const page = async (code: string, query = "") => {
   const res = await get(`/api/browse/products/${encodeURIComponent(code)}?${query}`);
@@ -85,7 +85,7 @@ describe("GET /api/browse/products/:code", () => {
     expect(p.product).toEqual({ code: MILK, name: labels[MILK], measure: "l", size: 1, soldBy: "unit", type: "dairy-eggs" });
     // far is outside the radius; near's Promotion makes it the cheapest
     expect(p.stores.map((s) => [s.storeName, s.price, s.promoPrice])).toEqual([["near", 6, 4.9], ["close", 5.5, null]]);
-    expect(p.stores[0]).toMatchObject({ chainName: expect.any(String), distanceKm: 0, lat: here.lat, lng: here.lng, promoText: expect.any(String) });
+    expect(p.stores[0]).toMatchObject({ chainName: expect.any(String), address: "רחוב 1", city: "תל אביב", distanceKm: 0, lat: here.lat, lng: here.lng, promoText: expect.any(String) });
     expect(p.stores[1]!.distanceKm).toBeCloseTo(1, 0);
   });
 

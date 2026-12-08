@@ -5,7 +5,7 @@ import { measureOf, soldByOf, type Measure } from "#/prices/groups.ts";
 import { nearbyStores, type Near } from "#/prices/nearby.ts";
 import { priceLines, round2, runningPromotions } from "#/prices/promotions.ts";
 
-type StoreRow = { storeId: string; chainName: string; storeName: string; lat: number | null; lng: number | null; price: number };
+type StoreRow = { storeId: string; chainName: string; storeName: string; address: string; city: string; lat: number | null; lng: number | null; price: number };
 
 /**
  * The Product `code` and its price per store, cheapest first (the Promotion price when one runs and lowers it), nearer
@@ -20,7 +20,7 @@ export function productPage(db: Db, code: string, near: Near | null, now: Date) 
   const nearby = near && new Map(nearbyStores(db, near).map((s) => [s.id, s.km]));
   const rows = db.$client
     .prepare(
-      `SELECT s.id AS storeId, ch.name AS chainName, s.name AS storeName, s.lat, s.lng, pr.price
+      `SELECT s.id AS storeId, ch.name AS chainName, s.name AS storeName, s.address, s.city, s.lat, s.lng, pr.price
        FROM prices pr JOIN stores s ON s.id = pr.store_id JOIN chains ch ON ch.id = s.chain_id
        WHERE pr.code = ? AND (? IS NULL OR pr.store_id IN (SELECT value FROM json_each(?)))`,
     )

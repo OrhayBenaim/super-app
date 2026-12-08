@@ -58,11 +58,12 @@ type StoreResult = {
   // a group line names the product priced, unitPrice per kilo/liter; its promotion, hints and info are that product's
   items: ({ code; price; quantity; lineTotal; promotion?: Promotion; hints?: Promotion[]; info?: { id; description }[] } | { ref; code; name; size; unitPrice?; price; quantity; lineTotal; promotion?: Promotion; hints?: Promotion[]; info?: { id; description }[] })[];
   basket?: BasketDeal[];      // spend deals that apply (absent when none); their lines keep their Shelf lineTotal
-  orderUrl: string|null;      // online shop; a cart link chain's has this store's lines as barcode,quantity;... (chain-local codes left out;
-                              // every group on the list, even one missing here, as the product the chain's online store
-                              // prices cheapest, when it prices one)
+  orderUrl: string|null;      // online shop; a cart link chain's has this store's lines as code,quantity;... (whole packs, weighed
+                              // products by the kilo): each line's product as priced here; a group missing here (or whose
+                              // product has no shop code) as the one the chain's online store prices cheapest, when it prices one
   fillsCart: boolean;         // orderUrl puts those lines in the cart, or one tap from it
-  cartCount: number;          // how many lines orderUrl puts in the cart (0 unless fillsCart); can be under matched
+  cartMissing: string[];      // codes and group refs orderUrl leaves out of the cart ([] unless fillsCart): missing here and
+                              // online, or a chain-local code the shop does not take (Rami Levy takes its produce codes)
 }
 // A spend deal ("₪8.90 במקום ₪16.90 מעל ₪75"): a Promotion that counts only when the rest of the List, the lines not
 // on its products (a group line counts as on them when its product is), costs at least minPurchase at that store after

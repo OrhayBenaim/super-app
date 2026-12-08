@@ -94,7 +94,7 @@ describe("prices", () => {
       missingCodes: [D, E],
       orderUrl: null,
       fillsCart: false,
-      cartCount: 0,
+      cartMissing: [],
     });
     expect(r.stores[0].distanceKm).toBeCloseTo(1, 1);
     expect(r.stores[1]).toMatchObject({ total: 16.5, matched: 2, missingCodes: [B, D, E] });
