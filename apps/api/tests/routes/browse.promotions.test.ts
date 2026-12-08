@@ -120,7 +120,7 @@ beforeAll(async () => {
         ],
         promos: [
           { id: "1", items: [M3!], price: 4.9 }, // 29% off
-          { id: "2", items: [BAMBA!], reward: 1, minQty: 3, price: 9 }, // 3 for ₪9: ₪3 a pack, 25% off
+          { id: "2", items: [BAMBA!], reward: 1, minQty: 3, price: 6 }, // 3 for ₪6: ₪2 a pack, 50% off, more than the milk
           { id: "3", items: [COFFEE!], reward: 11, desc: "1+1 על קפה נמס" }, // no price we can work out
           { id: "4", items: [CHOC!], price: 5, end: "2026-11-03T23:59:00.000" }, // ended yesterday
           { id: "5", items: [CHOC2!], price: 5, days: "1" }, // Sundays only (today is Wednesday)
@@ -163,10 +163,10 @@ const cards = async (query = "") => {
 };
 
 describe("GET /api/browse/promotions", () => {
-  it("shows a card per group with a Promotion running now nearby, biggest saving first, no-price ones last", async () => {
+  it("shows a card per group with a Promotion running now nearby, in Home's order of Product types, then biggest saving first", async () => {
     expect((await cards()).map((c) => [c.ref, c.saving])).toEqual([
-      ["חלב תנובה|l", 29],
-      ["במבה אסם|kg", 25],
+      ["חלב תנובה|l", 29], // dairy-eggs comes before snacks-sweets, whatever the saving
+      ["במבה אסם|kg", 50],
       ["קפה נמס|kg", null],
     ]);
   });
@@ -184,7 +184,7 @@ describe("GET /api/browse/promotions", () => {
 
   it("prices a pack group per kilo or liter, a set Promotion averaged over its set", async () => {
     expect((await cards()).find((c) => c.ref === "במבה אסם|kg")).toMatchObject({
-      type: "snacks-sweets", promoPrice: 37.5, shelfPrice: 50, saving: 25, kind: "bundle", minQty: 3, amount: 9, audience: "all", text: "3 ב-₪9", chainCount: 1,
+      type: "snacks-sweets", promoPrice: 2, shelfPrice: 4, saving: 50, kind: "bundle", minQty: 3, amount: 6, audience: "all", text: "3 ב-₪6", chainCount: 1,
     });
   });
 
@@ -247,9 +247,12 @@ type PromoPage = {
   card: PromoCard;
   products: {
     code: string; name: string; soldBy: string;
-    chains: { chainId: string; promoPrice: number | null; shelfPrice: number | null; saving: number | null; kind: string; minQty: number; amount: number; audience: string; text: string }[];
+    chains: { chainId: string; store: { name: string; distanceKm: number; lat: number; lng: number }; promoPrice: number | null; shelfPrice: number | null; saving: number | null; kind: string; minQty: number; amount: number; audience: string; text: string }[];
   }[];
 };
+// Each Chain's one store, where the world puts it.
+const HERE_BRANCH = { name: "סניף", distanceKm: 0, ...here };
+const KM_BRANCH = { name: "סניף", distanceKm: 1, lat: here.lat + 0.009, lng: here.lng };
 const pagePath = (type: string, ref: string) => `/api/browse/promotions/types/${type}/groups/${encodeURIComponent(ref)}`;
 const page = async (type: string, ref: string) => {
   const res = await get(`${pagePath(type, ref)}?${near}`);
@@ -270,25 +273,25 @@ describe("GET /api/browse/promotions/types/:type/groups/:ref", () => {
     expect(milk.products.map((p) => p.code)).toEqual([M3]);
   });
 
-  it("breaks a Product down by Chain, lowest Promotion price first, every customer's running one, leaving out Restricted, ended and far-away ones", async () => {
+  it("breaks a Product down by Chain, lowest Promotion price first, each at the store it runs in, every customer's running one, leaving out Restricted, ended and far-away ones", async () => {
     const [milk] = (await page("dairy-eggs", "חלב תנובה|l")).products;
     expect(milk!.chains).toEqual([
-      { chainId: OSHER, promoPrice: 4.9, shelfPrice: 6.9, saving: 29, kind: "price", minQty: 1, amount: 4.9, audience: "all", text: "₪4.90 במקום ₪6.90" },
-      { chainId: RAMI, promoPrice: 5.5, shelfPrice: 6.5, saving: 15, kind: "price", minQty: 1, amount: 5.5, audience: "all", text: "₪5.50 במקום ₪6.50" },
+      { chainId: OSHER, store: HERE_BRANCH, promoPrice: 4.9, shelfPrice: 6.9, saving: 29, kind: "price", minQty: 1, amount: 4.9, audience: "all", text: "₪4.90 במקום ₪6.90" },
+      { chainId: RAMI, store: KM_BRANCH, promoPrice: 5.5, shelfPrice: 6.5, saving: 15, kind: "price", minQty: 1, amount: 5.5, audience: "all", text: "₪5.50 במקום ₪6.50" },
     ]); // not Rami Levy's card ₪4.50 nor ended ₪1, nor Yohananof (55 km away)
   });
 
   it("prices a set Promotion per unit, next to the pack's Shelf price", async () => {
     const [bamba] = (await page("snacks-sweets", "במבה אסם|kg")).products;
     expect(bamba!.chains).toEqual([
-      { chainId: OSHER, promoPrice: 3, shelfPrice: 4, saving: 25, kind: "bundle", minQty: 3, amount: 9, audience: "all", text: "3 ב-₪9" },
+      { chainId: OSHER, store: HERE_BRANCH, promoPrice: 2, shelfPrice: 4, saving: 50, kind: "bundle", minQty: 3, amount: 6, audience: "all", text: "3 ב-₪6" },
     ]);
   });
 
   it("gives a Promotion with no price its Chain's own description", async () => {
     const [coffee] = (await page("pantry", "קפה נמס|kg")).products;
     expect(coffee!.chains).toEqual([
-      { chainId: OSHER, promoPrice: null, shelfPrice: null, saving: null, kind: "info", minQty: 0, amount: 0, audience: "all", text: "1+1 על קפה נמס" },
+      { chainId: OSHER, store: HERE_BRANCH, promoPrice: null, shelfPrice: null, saving: null, kind: "info", minQty: 0, amount: 0, audience: "all", text: "1+1 על קפה נמס" },
     ]);
   });
 

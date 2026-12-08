@@ -289,13 +289,13 @@ const offerText = (cat: Catalog, strings: Strings, { product, promo, shelf }: Of
  */
 function forEachOffer(
   nr: Near, promos: Map<number, StorePromotion>, type: ProductType | undefined, only: Uint8Array | undefined,
-  visit: (k: number, chainId: string, promo: StorePromotion, shelf: number) => void,
+  visit: (k: number, chainId: string, promo: StorePromotion, shelf: number, storeId: string) => void,
 ) {
   const { cat } = nr;
   const t = type && typeIndex(type);
   const n = cat.groups.length;
   const byChain = [...nr.stores!].sort((a, b) => (a.chainId < b.chainId ? -1 : a.chainId > b.chainId ? 1 : 0));
-  for (const { chainId, products, prices, offerProducts, offerPromotions } of byChain) {
+  for (const { id, chainId, products, prices, offerProducts, offerPromotions } of byChain) {
     let p = 0; // both lists are in Product order: walk them side by side
     for (let j = 0; j < offerProducts.length; j++) {
       const k = offerProducts[j]!;
@@ -305,7 +305,7 @@ function forEachOffer(
       if (p === products.length) break;
       if (products[p] !== k) continue; // no Shelf price here
       const promo = promos.get(offerPromotions[j]!);
-      if (promo && (t === undefined || cat.groupTypes[cat.groups[k]!] === t)) visit(k, chainId, promo, prices[p]!);
+      if (promo && (t === undefined || cat.groupTypes[cat.groups[k]!] === t)) visit(k, chainId, promo, prices[p]!, id);
     }
   }
 }
@@ -362,13 +362,13 @@ function promotionOffers(nr: Near, now: Date, type?: ProductType, only?: Uint8Ar
 const topOffer = ({ nr: { cat }, best }: ReturnType<typeof promotionOffers>, card: Built) =>
   card.members.map((k) => best[k]!).map((o) => ({ ...o, each: o.off ? o.off.price / cat.perUnit[o.product]! : null })).sort(byBestOffer)[0]!;
 
-/** A card of Products on a Promotion, headlined by its best offer `top`. */
+/** A card of Products on a Promotion, headlined by its best offer `top` (best per kilo, liter or pack) at that Product's own price: per pack, per kilo when weighed. */
 function promoCard({ nr: { cat }, chains }: ReturnType<typeof promotionOffers>, strings: Strings, { group, members, lead, ...card }: Built, top: Ranked): PromoCard {
   return {
     ...card,
     type: PRODUCT_TYPES[cat.groupTypes[group]!]!,
-    promoPrice: top.each === null ? null : round2(top.each),
-    shelfPrice: top.each === null ? null : round2(top.shelf / cat.perUnit[top.product]!),
+    promoPrice: top.off ? round2(top.off.price) : null,
+    shelfPrice: top.off ? round2(top.shelf) : null,
     saving: top.off?.saving ?? null,
     kind: top.promo.kind,
     minQty: top.promo.minQty,
@@ -392,18 +392,22 @@ export function promotionCards(
 ): { cards: PromoCard[]; next: number | null } {
   const promoted = promotionOffers(near(db, storeIds, { chain: filters.chain, offers: true }), now, filters.type);
   const saving = ({ top }: { top: Ranked }) => top.off?.saving ?? -1;
-  const ranked = cardsOf(promoted.nr, (k) => !!promoted.best[k]).map((card) => ({ card, top: topOffer(promoted, card) })).sort((a, b) => saving(b) - saving(a));
+  const typeOf = ({ card }: { card: Built }) => promoted.nr.cat.groupTypes[card.group]!; // Home's order of Product types
+  const ranked = cardsOf(promoted.nr, (k) => !!promoted.best[k]).map((card) => ({ card, top: topOffer(promoted, card) }))
+    .sort((a, b) => typeOf(a) - typeOf(b) || saving(b) - saving(a));
   const mine = ranked.slice((page - 1) * size, page * size); // only the page's cards are worded
   const strings = promotionStrings(db, mine.map(({ top }) => top.promo.rowid));
   return { cards: mine.map(({ card, top }) => promoCard(promoted, strings, card, top)), next: page * size < ranked.length ? page + 1 : null };
 }
 
 /**
- * One of a Chain's Promotions on a Product: its best offer at the Chain's nearby stores, priced per unit (per kilo when
- * weighed) next to that store's Shelf price; both null (and saving) when there is no price we can work out.
+ * One of a Chain's Promotions on a Product: its best offer at the Chain's nearby stores (`store`: the one it is at, its
+ * distance and location), priced per unit (per kilo when weighed) next to that store's Shelf price; both null (and
+ * saving) when there is no price we can work out.
  */
 export type ChainPromo = {
-  chainId: string; promoPrice: number | null; shelfPrice: number | null; saving: number | null;
+  chainId: string; store: { name: string; distanceKm: number; lat: number; lng: number };
+  promoPrice: number | null; shelfPrice: number | null; saving: number | null;
   kind: PromotionKind; minQty: number; amount: number; audience: Audience; text: string;
 };
 
@@ -411,7 +415,8 @@ export type ChainPromo = {
  * A Promotions card's product page: the card and only its Products on a Promotion running now, each broken down by
  * Chain (lowest price first, no-price last) into every Promotion it runs, each with its own audience. Null when no such card is on a Promotion at `storeIds`.
  */
-export function promotionPage(db: Db, storeIds: string[], now: Date, type: ProductType, ref: string) {
+export function promotionPage(db: Db, nearby: { id: string; km: number }[], now: Date, type: ProductType, ref: string) {
+  const storeIds = nearby.map((s) => s.id);
   const nr = near(db, storeIds, { offers: true });
   const ids = refIds(nr, type, ref);
   const only = new Uint8Array(nr.cat.groups.length);
@@ -422,21 +427,28 @@ export function promotionPage(db: Db, storeIds: string[], now: Date, type: Produ
   if (!card) return null;
   narrowHere(promoted.nr, [card]); // named by what it holds, as its card on Promotions is
   const mine = new Set(card.members);
-  const offers: Ranked[] = [];
-  forEachOffer(nr, promoted.promos, type, only, (k, chainId, promo, shelf) => mine.has(k) && offers.push(offerOf(k, chainId, promo, shelf)));
+  const offers: (Ranked & { storeId: string })[] = [];
+  forEachOffer(nr, promoted.promos, type, only, (k, chainId, promo, shelf, storeId) => mine.has(k) && offers.push({ ...offerOf(k, chainId, promo, shelf), storeId }));
   const top = topOffer(promoted, card);
   const strings = promotionStrings(db, [top, ...offers].map((o) => o.promo.rowid));
-  const lines = new Map<number, Map<string, Ranked>>(); // per Product, per Chain and PromotionID: its lowest price at the Chain's nearby stores
+  const lines = new Map<number, Map<string, (typeof offers)[number]>>(); // per Product, per Chain and PromotionID: its lowest price at the Chain's nearby stores
   for (const o of offers) {
     const byPromo = lines.get(o.product) ?? lines.set(o.product, new Map()).get(o.product)!;
     const key = `${o.chainId} ${strings.get(o.promo.rowid)!.id}`;
     const b = byPromo.get(key);
     if (!b || byBestOffer(o, b) < 0) byPromo.set(key, o);
   }
+  const stores = new Map(
+    (db.$client.prepare("SELECT id, name, lat, lng FROM stores WHERE id IN (SELECT value FROM json_each(?))").all(
+      JSON.stringify([...new Set([...lines.values()].flatMap((m) => [...m.values()].map((o) => o.storeId)))]),
+    ) as { id: string; name: string; lat: number; lng: number }[]).map(({ id, ...s }) => [id, s]),
+  );
+  const km = new Map(nearby.map((s) => [s.id, s.km]));
   const chainsOf = (k: number) => {
     const ranked = [...lines.get(k)!.values()].sort(byBestOffer);
     return [...new Set(ranked.map((o) => o.chainId))].flatMap((id) => ranked.filter((o) => o.chainId === id)).map((o): ChainPromo => ({
       chainId: o.chainId,
+      store: { ...stores.get(o.storeId)!, distanceKm: round2(km.get(o.storeId)!) },
       promoPrice: o.off?.price ?? null,
       shelfPrice: o.off ? o.shelf : null,
       saving: o.off?.saving ?? null,
