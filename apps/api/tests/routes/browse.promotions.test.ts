@@ -132,7 +132,7 @@ beforeAll(async () => {
         at: { lat: here.lat + 0.009, lng: here.lng }, // about 1 km away
         items: [{ ...MILK3, price: 6.5 }, { ...SNACK, price: 4.2 }],
         promos: [
-          { id: "7", items: [M3!], price: 4.5, club: "2" }, // Rami Levy's credit card: 31% off, the lowest price
+          { id: "7", items: [M3!], price: 4.5, club: "2" }, // Rami Levy's credit card: 31% off, but not for every customer
           { id: "10", items: [M3!], price: 5.5 }, // and for everyone: 15% off
           { id: "9", items: [M3!], price: 1, end: "2026-11-03T23:59:00.000" }, // ended yesterday
         ],
@@ -165,7 +165,7 @@ const cards = async (query = "") => {
 describe("GET /api/browse/promotions", () => {
   it("shows a card per group with a Promotion running now nearby, biggest saving first, no-price ones last", async () => {
     expect((await cards()).map((c) => [c.ref, c.saving])).toEqual([
-      ["חלב תנובה|l", 31],
+      ["חלב תנובה|l", 29],
       ["במבה אסם|kg", 25],
       ["קפה נמס|kg", null],
     ]);
@@ -176,9 +176,9 @@ describe("GET /api/browse/promotions", () => {
     expect(milk.codes).toEqual([M3]); // not the 1% milk, which has no Promotion
   });
 
-  it("headlines the lowest Promotion price with its Shelf price, and says when it is Restricted and to what", async () => {
+  it("headlines the lowest Promotion price with its Shelf price, every customer's only (not Rami Levy's card ₪4.50)", async () => {
     expect((await cards()).find((c) => c.ref === "חלב תנובה|l")).toMatchObject({
-      type: "dairy-eggs", promoPrice: 4.5, shelfPrice: 6.5, saving: 31, kind: "price", minQty: 1, amount: 4.5, audience: "card", text: "₪4.50 במקום ₪6.50", chainCount: 2,
+      type: "dairy-eggs", promoPrice: 4.9, shelfPrice: 6.9, saving: 29, kind: "price", minQty: 1, amount: 4.9, audience: "all", text: "₪4.90 במקום ₪6.90", chainCount: 2,
     });
   });
 
@@ -260,24 +260,22 @@ const page = async (type: string, ref: string) => {
 describe("GET /api/browse/promotions/types/:type/groups/:ref", () => {
   it("shows the card and only the group's Products on a Promotion running now nearby", async () => {
     const milk = await page("dairy-eggs", "חלב תנובה|l");
-    expect(milk.card).toMatchObject({ ref: "חלב תנובה|l", promoPrice: 4.5, chainCount: 2 });
+    expect(milk.card).toMatchObject({ ref: "חלב תנובה|l", promoPrice: 4.9, chainCount: 2 });
     expect(milk.products.map((p) => p.code)).toEqual([M3]); // not the 1% milk, which has no Promotion
   });
 
   it("opens a ref no card names here from its own Products, as a card narrowed under a Chain filter can be", async () => {
     const milk = await page("dairy-eggs", "חלב|l");
-    expect(milk.card).toMatchObject({ ref: "חלב תנובה|l", name: "חלב תנובה", promoPrice: 4.5 }); // named by what it holds
+    expect(milk.card).toMatchObject({ ref: "חלב תנובה|l", name: "חלב תנובה", promoPrice: 4.9 }); // named by what it holds
     expect(milk.products.map((p) => p.code)).toEqual([M3]);
   });
 
-  it("breaks a Product down by Chain, lowest Promotion price first, every running one with its own audience, leaving out ended and far-away ones", async () => {
+  it("breaks a Product down by Chain, lowest Promotion price first, every customer's running one, leaving out Restricted, ended and far-away ones", async () => {
     const [milk] = (await page("dairy-eggs", "חלב תנובה|l")).products;
     expect(milk!.chains).toEqual([
-      { chainId: RAMI, promoPrice: 4.5, shelfPrice: 6.5, saving: 31, kind: "price", minQty: 1, amount: 4.5, audience: "card", text: "₪4.50 במקום ₪6.50" },
-      // a club price doesn't hide the Chain's Promotion for everyone
-      { chainId: RAMI, promoPrice: 5.5, shelfPrice: 6.5, saving: 15, kind: "price", minQty: 1, amount: 5.5, audience: "all", text: "₪5.50 במקום ₪6.50" },
       { chainId: OSHER, promoPrice: 4.9, shelfPrice: 6.9, saving: 29, kind: "price", minQty: 1, amount: 4.9, audience: "all", text: "₪4.90 במקום ₪6.90" },
-    ]); // not Rami Levy's ended ₪1, nor Yohananof (55 km away)
+      { chainId: RAMI, promoPrice: 5.5, shelfPrice: 6.5, saving: 15, kind: "price", minQty: 1, amount: 5.5, audience: "all", text: "₪5.50 במקום ₪6.50" },
+    ]); // not Rami Levy's card ₪4.50 nor ended ₪1, nor Yohananof (55 km away)
   });
 
   it("prices a set Promotion per unit, next to the pack's Shelf price", async () => {

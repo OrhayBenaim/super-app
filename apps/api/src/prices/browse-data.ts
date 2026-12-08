@@ -148,13 +148,13 @@ export function storeData(db: Db, storeIds: string[], offers = false): StoreData
 /** One of a Chain's Promotions (`rowid`: its chain_promotions id), without its PromotionID and description (promotionStrings). */
 export type StorePromotion = Omit<PromotionTerms, "weighted" | "id" | "description"> & { rowid: number };
 
-/** Those of these chain_promotions that run at `now`, by id. */
+/** Those of these chain_promotions that run at `now`, by id; every customer's only, as runningPromotions. */
 export function runningPromotionsOf(db: Db, rowids: Iterable<number>, now: Date) {
   const t = now.getTime();
   const rows = db.$client
     .prepare(
       `SELECT id AS rowid, kind, min_qty AS minQty, amount, audience, limit_qty AS limitQty, min_purchase AS minPurchase, starts_at AS startsAt, ends_at AS endsAt, days
-       FROM chain_promotions WHERE id IN (SELECT value FROM json_each(?)) AND starts_at <= ? AND ends_at > ?`,
+       FROM chain_promotions WHERE id IN (SELECT value FROM json_each(?)) AND audience = 'all' AND starts_at <= ? AND ends_at > ?`,
     )
     .all(JSON.stringify([...rowids]), t, t) as (StorePromotion & { startsAt: number; endsAt: number; days: string | null })[];
   const running = runningAt(now);

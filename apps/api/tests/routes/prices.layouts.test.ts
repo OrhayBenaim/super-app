@@ -67,7 +67,7 @@ async function real(chain: Chain, dir: string, files: { price: string; promos: s
   };
   /** The one store's line for `code` at `quantity`. */
   const line = async (code: string, quantity = 1) => (await compare([[code, quantity]])).items[0]!;
-  return { app, line, compare };
+  return { app, deps, line, compare };
 }
 
 const KESHET2 = {
@@ -163,9 +163,12 @@ describe("Compare with the flat-percent layout (Rami Levy store 039, real zip fi
     expect((await w.line("7290109923024", 2)).lineTotal).toBe(21.6);
   });
 
-  it("ClubId 2 inside AdditionalRestrictions is audience card", async () => {
+  it("ClubId 2 inside AdditionalRestrictions is audience card, which Compare leaves out", async () => {
     const w = await rami39();
-    expect(await w.line("7290000000091")).toMatchObject({ price: 35.9, lineTotal: 29.9, promotion: { id: "910368957", audience: "card" } });
+    expect(w.deps.db.$client.prepare("SELECT audience FROM promotions WHERE promotion_id = '910368957'").pluck().get()).toBe("card");
+    const l = await w.line("7290000000091");
+    expect(l).toMatchObject({ price: 35.9, lineTotal: 35.9 });
+    expect(l).not.toHaveProperty("promotion");
   });
 
   it("free delivery (RewardType 2 at rate 100) is information only", async () => {

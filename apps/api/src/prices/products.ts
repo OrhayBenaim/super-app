@@ -92,7 +92,7 @@ export function productDetail(db: Db, code: string, now: Date) {
        WHERE pr.code = ? ORDER BY pr.price, ch.name, s.name`,
     )
     .all(code) as PriceRow[];
-  const running = runningPromotions(db, rows.map((r) => r.storeId), [code], now);
+  const running = runningPromotions(db, rows.map((r) => r.storeId), [code], now, true);
   const state = promotionStateAt(now);
   const weighted = p.isWeighted ? 1 : 0;
   const promotions = (sqlite.prepare(PROMOTIONS).all(code) as (PromotionRow & { price: number })[])

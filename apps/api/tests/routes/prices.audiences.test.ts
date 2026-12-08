@@ -87,6 +87,11 @@ const expectExcluded = (l: Line, shelf: number) => {
   expect(l).not.toHaveProperty("promotion");
 };
 
+/** The audience ingest stored for PromotionID `id`, undefined when it left it out. */
+const stored = (w: { deps: ReturnType<typeof buildDeps> }, id: string) =>
+  w.deps.db.$client.prepare("SELECT audience FROM promotions WHERE promotion_id = ?").pluck().get(id) as string | undefined;
+
+// Compare takes every customer's Promotions only (for now): a Restricted one is stored with its audience but leaves the line at the Shelf price.
 describe("Compare with Restricted promotions", () => {
   it("baseline: an all-customer Promotion counts as audience all", async () => {
     const w = await single(chains.osher, "0 - כלל הלקוחות");
@@ -107,9 +112,10 @@ describe("Compare with Restricted promotions", () => {
     ["2", "victory", 0, "card"],
     ["2", "machsanei", 0, "card"],
     ["2", "rami", 0, "card"],
-  ])("ClubID %j at %s (coupon %i) is audience %s and lowers the total", async (club, chain, coupon, audience) => {
+  ])("ClubID %j at %s (coupon %i) is stored as audience %s and leaves the total alone", async (club, chain, coupon, audience) => {
     const w = await single(chains[chain], club, coupon);
-    expect(await w.line(A)).toMatchObject({ price: 6.9, lineTotal: 4.9, promotion: { id: "201", audience } });
+    expect(stored(w, "201")).toBe(audience);
+    expectExcluded(await w.line(A), 6.9);
   });
 
   // [ClubID, chain, AdditionalIsCoupon]
@@ -129,8 +135,9 @@ describe("Compare with Restricted promotions", () => {
     ["1", "osher", 0],
     ["1", "keshet", 0],
     ["2", "osher", 0],
-  ])("ClubID %j at %s (coupon %i) is excluded: the line stays at the Shelf price", async (club, chain, coupon) => {
+  ])("ClubID %j at %s (coupon %i) is excluded: not stored, the line stays at the Shelf price", async (club, chain, coupon) => {
     const w = await single(chains[chain], club, coupon);
+    expect(stored(w, "201")).toBeUndefined();
     expectExcluded(await w.line(A), 6.9);
   });
 
@@ -147,9 +154,9 @@ describe("Compare with Restricted promotions", () => {
         },
       ]);
 
-    it("the club one wins when it is cheaper", async () => {
+    it("the all-customer one wins even when the club one is cheaper", async () => {
       const w = await compete(5, 4);
-      expect(await w.line(A)).toMatchObject({ lineTotal: 4, promotion: { id: "302", audience: "club" } });
+      expect(await w.line(A)).toMatchObject({ lineTotal: 5, promotion: { id: "301", audience: "all" } });
     });
 
     it("the all-customer one wins when it is cheaper", async () => {
@@ -158,16 +165,16 @@ describe("Compare with Restricted promotions", () => {
     });
   });
 
-  it("a Promo update file moving a Promotion to an excluded audience takes it out of Compare", async () => {
+  it("a Promo update file moving a Promotion to an excluded audience deletes it", async () => {
     const chain = chains.osher;
     const w = await world([{ chain, items: [[A, 6.9], [B, 6.9]], promos: [
       { id: "401", item: A, price: 4.9, club: "1 - המועדון החדש" },
       { id: "402", item: B, price: 5.9, club: "1 - המועדון החדש" },
     ] }]);
-    expect(await w.line(A)).toMatchObject({ lineTotal: 4.9, promotion: { id: "401", audience: "club" } });
+    expect(stored(w, "401")).toBe("club");
     ingestPromotions(w.deps, chain.key, promosXml(chain.id, [{ id: "401", item: A, price: 4.9, club: "1=עובדים" }]), updateName(chain.id));
-    expectExcluded(await w.line(A), 6.9);
-    expect(await w.line(B)).toMatchObject({ lineTotal: 5.9, promotion: { id: "402" } });
+    expect(stored(w, "401")).toBeUndefined();
+    expect(stored(w, "402")).toBe("club");
   });
 });
 
@@ -187,7 +194,8 @@ describe("Compare with Restricted promotions from real files (downloaded 2026-11
 
   it("Victory: a Max Victory credit card Promotion (ClubID 2) is audience card", async () => {
     const w = await victory();
-    expect(await w.line("4810168000998")).toMatchObject({ price: 22.9, lineTotal: 16.9, promotion: { id: "264944", audience: "card" } });
+    expect(stored(w, "264944")).toBe("card");
+    expectExcluded(await w.line("4810168000998"), 22.9);
   });
 
   it("Victory: a Wolt-only Promotion (ClubID 1) never reaches Compare", async () => {
@@ -202,11 +210,7 @@ describe("Compare with Restricted promotions from real files (downloaded 2026-11
 
   it("Tiv Taam: a club Promotion (1 - המועדון החדש) is audience club", async () => {
     const w = await real(chains.tivTaam, "tiv-taam", "000", "002", ["001547", "001547"]);
-    expect(await w.line("4002631025069", 2)).toMatchObject({
-      price: 7.5,
-      quantity: 2,
-      lineTotal: 12.9,
-      promotion: { id: "251578", kind: "bundle", minQty: 2, audience: "club", text: "2 ב-₪12.90" },
-    });
+    expect(stored(w, "251578")).toBe("club");
+    expectExcluded(await w.line("4002631025069", 2), 15);
   });
 });
