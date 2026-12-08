@@ -54,7 +54,7 @@ export type GroupPage = { card: Card; products: GroupProduct[] };
 
 /** A store on a Product page: `distanceKm` only with a location; `lat`/`lng` null for a store with no location yet; prices per kilo by weight. */
 export type ProductStore = {
-  chainName: string; storeName: string; distanceKm?: number; lat: number | null; lng: number | null;
+  chainName: string; storeName: string; address: string; city: string; distanceKm?: number; lat: number | null; lng: number | null;
   price: number; promoPrice: number | null; promoText: string | null;
 };
 export type ProductPage = {

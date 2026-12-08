@@ -139,7 +139,7 @@ describe("pricesNearby", () => {
   const where = { lat: 32.08, lng: 34.78, radiusKm: 10 };
   const store = (name: string, price: number, distanceKm: number, lineTotal = price, promotion?: object) => ({
     storeId: name, chainId: "c", chainName: name, storeName: `${name} branch`, address: "", city: "", lat: 1, lng: 2, distanceKm,
-    total: lineTotal, matched: 1, missingCodes: [], orderUrl: null, fillsCart: false, cartCount: 0,
+    total: lineTotal, matched: 1, missingCodes: [], orderUrl: null, fillsCart: false, cartMissing: [],
     items: [{ code: CODE, price, quantity: 1, lineTotal, ...(promotion && { promotion }) }],
   });
   const compareReturns = (stores: unknown[]) => vi.mocked(api).mockResolvedValueOnce({ stores, unmatched: [] });

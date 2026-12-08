@@ -20,7 +20,7 @@ import { packSize } from "./ProductRow";
 import { storeRow } from "./product-page";
 import { useCard } from "./useCard";
 
-/** One store's price in the scan sheet's price-row style: Chain, branch (and distance), price over its struck Shelf price, Promotion text. Waze when the store has a location. */
+/** One store's price in the scan sheet's price-row style: Chain, branch (and distance), its address, price over its struck Shelf price, Promotion text. Waze when the store has a location. */
 function StoreRow({ store, soldBy }: { store: ProductStore; soldBy: "unit" | "weight" }) {
   const { colors, space, radius, size } = useTheme();
   const row = storeRow(store);
@@ -28,6 +28,7 @@ function StoreRow({ store, soldBy }: { store: ProductStore; soldBy: "unit" | "we
   const branch = row.distanceKm === null ? store.storeName : `${store.storeName} · ${formatDistance(row.distanceKm, t)}`;
   const label = [
     row.waze ? navigateLabel(store, t) : fmt(t("home.product.storeLabel"), { store: `${store.chainName} ${store.storeName}`, price }),
+    row.place,
     row.waze ? price : null,
     row.shelf !== null && fmt(t("compare.promo.insteadOf"), { price: shekels(row.shelf) }),
     row.promoText,
@@ -40,6 +41,7 @@ function StoreRow({ store, soldBy }: { store: ProductStore; soldBy: "unit" | "we
           <Text variant="subhead" color={row.waze ? "tint" : "labelSecondary"} numberOfLines={1} style={{ flexShrink: 1 }}>{branch}</Text>
           {row.waze && <Navigation size={14} strokeWidth={1.75} color={colors.tint} />}
         </View>
+        {row.place && <Text variant="footnote" color="labelSecondary" numberOfLines={1}>{row.place}</Text>}
         {row.promoText && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
             <Tag size={14} strokeWidth={1.75} color={colors.saving} />

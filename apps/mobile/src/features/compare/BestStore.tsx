@@ -16,6 +16,8 @@ type Props = {
   basketSize: number;
   /** Of those, the items this store does not price (missingCount). */
   missing: number;
+  /** Of those, the items Order online puts in the shop's cart (cartCount). */
+  inCart: number;
   saving: { amount: number; chainName: string } | null;
   /** Shopping-list item names, copied for pasting into the shop's search. */
   listText: string;
@@ -23,7 +25,7 @@ type Props = {
 };
 
 /** The app's answer: cheapest branch, its total in Price Hero, the saving, honest coverage, Navigate and Order online. */
-export function BestStore({ store, basketSize, missing, saving, listText, onShowBreakdown }: Props) {
+export function BestStore({ store, basketSize, missing, inCart, saving, listText, onShowBreakdown }: Props) {
   const { space, motion } = useTheme();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -36,8 +38,8 @@ export function BestStore({ store, basketSize, missing, saving, listText, onShow
     ? t("compare.noShop")
     : !store.fillsCart
       ? t("compare.copyFirst")
-      : store.cartCount < basketSize
-        ? fmt(t("compare.cartPartial"), { n: store.cartCount, m: basketSize })
+      : inCart < basketSize
+        ? fmt(t("compare.cartPartial"), { n: inCart, m: basketSize })
         : null;
 
   const selected = (action: "navigate" | "order") => track(Events.compareStoreSelected, { chainId: store.chainId, action });
