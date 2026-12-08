@@ -147,10 +147,9 @@ export function compareStores(db: Db, query: z.infer<typeof compareBody>, now: D
         return pick ? [{ ...pick, packs: g.soldBy === "unit" }] : [];
       }),
     ]
-      .flatMap(({ code, quantity, packs }) => (code.includes(":") ? [] : [`${code},${packs ? Math.ceil(round2(quantity)) : round2(quantity)}`]))
-      .join(";");
+      .flatMap(({ code, quantity, packs }) => (code.includes(":") ? [] : [`${code},${packs ? Math.ceil(round2(quantity)) : round2(quantity)}`]));
     const { code: _c, price: _p, orderUrl, onlineStoreId: _o, ...store } = row;
-    const fillsCart = !!cart && !!orderUrl?.includes("{items}");
+    const fillsCart = cart.length > 0 && !!orderUrl?.includes("{items}");
     return {
       ...store,
       distanceKm: round2(distanceKm),
@@ -160,8 +159,10 @@ export function compareStores(db: Db, query: z.infer<typeof compareBody>, now: D
       missingCodes: asked.filter((k) => !have.has(k)),
       items,
       ...(priced.basket.length ? { basket: priced.basket } : {}),
-      orderUrl: orderUrl?.replace("{items}", fillsCart ? encodeURIComponent(cart) : "") ?? null,
+      orderUrl: orderUrl?.replace("{items}", fillsCart ? encodeURIComponent(cart.join(";")) : "") ?? null,
       fillsCart,
+      // the lines orderUrl puts in the cart: fewer than the list when chain-local codes (weighed produce) are left out
+      cartCount: fillsCart ? cart.length : 0,
     };
   });
 

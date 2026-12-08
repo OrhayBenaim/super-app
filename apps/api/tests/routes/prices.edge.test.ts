@@ -300,13 +300,14 @@ describe("compare semantics", () => {
       items: expect.arrayContaining([{ code: P1, price: 50, quantity: 1, lineTotal: 50 }, { code: P2, price: 50, quantity: 1, lineTotal: 50 }]),
       orderUrl: null,
       fillsCart: false,
+      cartCount: 0,
     });
     const items = encodeURIComponent(`${P1},1;${P2},1`);
     expect(r.stores.find((s) => s.storeName === "sT")).toMatchObject({
-      chainName: "Keshet Taamim", orderUrl: `https://www.keshet-teamim.co.il/?externalCart=${items}&externalName=Grocer`, fillsCart: true,
+      chainName: "Keshet Taamim", orderUrl: `https://www.keshet-teamim.co.il/?externalCart=${items}&externalName=Grocer`, fillsCart: true, cartCount: 2,
     });
     expect(r.stores.find((s) => s.storeName === "sR")).toMatchObject({
-      chainName: "Rami Levy", orderUrl: `https://www.rami-levy.co.il/he/basket?items=${items}`, fillsCart: true,
+      chainName: "Rami Levy", orderUrl: `https://www.rami-levy.co.il/he/basket?items=${items}`, fillsCart: true, cartCount: 2,
     });
   });
 });

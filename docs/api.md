@@ -62,6 +62,7 @@ type StoreResult = {
                               // every group on the list, even one missing here, as the product the chain's online store
                               // prices cheapest, when it prices one)
   fillsCart: boolean;         // orderUrl puts those lines in the cart, or one tap from it
+  cartCount: number;          // how many lines orderUrl puts in the cart (0 unless fillsCart); can be under matched
 }
 // A spend deal ("₪8.90 במקום ₪16.90 מעל ₪75"): a Promotion that counts only when the rest of the List, the lines not
 // on its products (a group line counts as on them when its product is), costs at least minPurchase at that store after
