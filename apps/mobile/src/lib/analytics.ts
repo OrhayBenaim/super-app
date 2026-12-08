@@ -145,6 +145,7 @@ export const Taps = {
   promotionsLocationAllow: "promotions.location.allow",
   promotionsOpen: "promotions.open",
   promotionsLocationRetry: "promotions.location.retry",
+  promotionsNavigate: "promotions.navigate",
   promotionsLocationSettings: "promotions.location.settings",
   promotionsRetry: "promotions.retry",
   promotionsType: "promotions.type",
