@@ -16,6 +16,8 @@ type Props = {
   basketSize: number;
   /** Of those, the items this store does not price (missingCount). */
   missing: number;
+  /** Of those, the items Order online puts in the shop's cart (cartCount). */
+  inCart: number;
   saving: { amount: number; chainName: string } | null;
   /** Shopping-list item names, copied for pasting into the shop's search. */
   listText: string;
@@ -23,7 +25,7 @@ type Props = {
 };
 
 /** The app's answer: cheapest branch, its total in Price Hero, the saving, honest coverage, Navigate and Order online. */
-export function BestStore({ store, basketSize, missing, saving, listText, onShowBreakdown }: Props) {
+export function BestStore({ store, basketSize, missing, inCart, saving, listText, onShowBreakdown }: Props) {
   const { space, motion } = useTheme();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -31,6 +33,14 @@ export function BestStore({ store, basketSize, missing, saving, listText, onShow
   const coverage = missing
     ? fmt(t("compare.coverage.partial"), { n: basketSize - missing, m: basketSize, missing })
     : fmt(t("compare.breakdown.row"), { n: basketSize });
+  // Said before the tap: what Order online will put in the cart, so a shorter cart is no surprise.
+  const orderNote = !store.orderUrl
+    ? t("compare.noShop")
+    : !store.fillsCart
+      ? t("compare.copyFirst")
+      : inCart < basketSize
+        ? fmt(t("compare.cartPartial"), { n: inCart, m: basketSize })
+        : null;
 
   const selected = (action: "navigate" | "order") => track(Events.compareStoreSelected, { chainId: store.chainId, action });
   const order = async () => {
@@ -74,9 +84,9 @@ export function BestStore({ store, basketSize, missing, saving, listText, onShow
             void openWaze(store.lat, store.lng);
           }} />
           <Button title={t("compare.order")} analyticsName={Taps.compareOrder} variant="plain" disabled={!store.orderUrl} onPress={order} />
-          {!store.orderUrl && (
+          {orderNote && !copied && (
             <Text variant="footnote" color="labelSecondary" style={{ textAlign: "center" }}>
-              {t("compare.noShop")}
+              {orderNote}
             </Text>
           )}
           {copied && (

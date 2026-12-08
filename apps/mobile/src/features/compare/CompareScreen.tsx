@@ -15,7 +15,7 @@ import { MenuButton } from "@/features/drawer/MenuButton";
 import { EmptyState, Group, LargeTitle, Screen, ShoppingLoader } from "@/ui";
 import { RADII, useCompare, useRadius } from "./api";
 import { BestStore, StoreRow } from "./BestStore";
-import { missingCount } from "./breakdown";
+import { cartCount, missingCount } from "./breakdown";
 import { fmt } from "./format";
 import { RadiusMenu } from "./RadiusMenu";
 import { openSplit, saving, sortStores, type Sort } from "./sort";
@@ -151,6 +151,7 @@ export function CompareScreen() {
                 store={open}
                 basketSize={items.length}
                 missing={missingCount(items, open)}
+                inCart={cartCount(items, open)}
                 saving={open === byPrice[0] ? saving(byPrice) : null}
                 listText={listText}
                 onShowBreakdown={() => router.push({ pathname: "/breakdown", params: { storeId: open.storeId } })}

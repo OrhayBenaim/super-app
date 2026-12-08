@@ -66,7 +66,8 @@ export function BreakdownSheet() {
   const { stores, updating } = useCompareStores(list); // Compare's cached result
   const spinning = useDelayed(updating, 250);
   const store = stores.find((s) => s.storeId === storeId);
-  if (!store) return null;
+  // Mounted from the first frame, even before the store loads: Android's sheet finds its nested-scrolling child only when it lays out, and a list mounted later never gets the downward drag back from it.
+  if (!store) return <ScrollView nestedScrollEnabled />;
   const { priced, basket, notHere, unmatched } = breakdown(missingItems(list), store);
   const missing = notHere.length + unmatched.length;
   const price = (n: number, color: ColorName = "label", shown = shekels(n)) => (

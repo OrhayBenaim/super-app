@@ -49,3 +49,7 @@ export function breakdown(items: Item[], store: Pick<StoreResult, "items" | "bas
 
 /** On-list items this store leaves out of its total, counted per item (its `matched` counts products, not items). */
 export const missingCount = (items: Item[], store: Pick<StoreResult, "items">) => items.length - breakdown(items, store).priced.length;
+
+/** On-list items the store's cart link puts in the shop's cart (none when it fills no cart), counted per item. */
+export const cartCount = (items: Item[], store: Pick<StoreResult, "fillsCart" | "cartMissing">) =>
+  store.fillsCart ? items.filter((item) => { const key = matchKey(item); return key !== null && !store.cartMissing.includes(key); }).length : 0;

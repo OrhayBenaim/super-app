@@ -7,7 +7,7 @@ import { SEARCH } from "@grocer/shared/search";
 import { requireUser, type AppEnv } from "#/middleware.ts";
 import { groupPage, promotionCards, promotionPage, searchCards, typeCards, typeCounts } from "#/prices/browse.ts";
 import { groupRefSchema } from "#/prices/groups.ts";
-import { nearbyStoreIds } from "#/prices/nearby.ts";
+import { nearbyStores } from "#/prices/nearby.ts";
 import { productPage } from "#/prices/product-page.ts";
 
 /** Where the User is, as Compare takes it, or nothing (location off). Both lat and lng, or neither. */
@@ -34,11 +34,14 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   throw new HTTPException(400, { res: Response.json({ error: result.error.issues[0]?.message ?? "invalid request" }, { status: 400 }) });
 }
 
-/** The nearby stores' ids for the request's location, or null without one (then every store counts, unpriced). */
-function storesFor(c: Context<AppEnv>) {
+/** The nearby stores (id, km away) for the request's location, nearest first, or null without one. */
+function nearbyFor(c: Context<AppEnv>) {
   const q = parse(nearQuery, c.req.query());
-  return q.lat === undefined || q.lng === undefined ? null : nearbyStoreIds(c.var.deps.db, { lat: q.lat, lng: q.lng, radiusKm: q.radiusKm });
+  return q.lat === undefined || q.lng === undefined ? null : nearbyStores(c.var.deps.db, { lat: q.lat, lng: q.lng, radiusKm: q.radiusKm });
 }
+
+/** The nearby stores' ids for the request's location, or null without one (then every store counts, unpriced). */
+const storesFor = (c: Context<AppEnv>) => nearbyFor(c)?.map((s) => s.id) ?? null;
 
 export const browseRoutes = new Hono<AppEnv>()
   .use(requireUser)
@@ -76,7 +79,7 @@ export const browseRoutes = new Hono<AppEnv>()
   .get("/promotions/types/:type/groups/:ref", (c) => {
     const type = parse(typeParam, c.req.param("type"));
     const ref = parse(groupRefSchema, c.req.param("ref"));
-    const stores = storesFor(c);
-    const page = stores && promotionPage(c.var.deps.db, stores, c.var.deps.clock.now(), type, ref);
+    const nearby = nearbyFor(c);
+    const page = nearby && promotionPage(c.var.deps.db, nearby, c.var.deps.clock.now(), type, ref);
     return page ? c.json(page) : c.json({ error: "not found" }, 404);
   });

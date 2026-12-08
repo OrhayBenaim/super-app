@@ -44,17 +44,21 @@ export function promotionStateAt(now: Date) {
   };
 }
 
-/** The Promotions on `codes` at `storeIds` running at `now` (start, end, Israeli weekday), by `${storeId} ${code}`. */
-export function runningPromotions(db: Db, storeIds: string[], codes: string[], now: Date) {
+/**
+ * The Promotions on `codes` at `storeIds` running at `now` (start, end, Israeli weekday), by `${storeId} ${code}`.
+ * shortcut: users get every customer's ("all") only, no club, card or coupon (`restricted` true: the Internal dashboard's
+ * every audience); read them back for users once the app knows which clubs, cards and coupons a user has.
+ */
+export function runningPromotions(db: Db, storeIds: string[], codes: string[], now: Date, restricted = false) {
   const rows = db.$client
     .prepare(
       `SELECT p.store_id AS storeId, pi.code, p.promotion_id AS id, p.kind, p.description, p.min_qty AS minQty, p.amount, p.audience, p.limit_qty AS limitQty,
          p.min_purchase AS minPurchase, COALESCE(pr.is_weighted, 0) AS weighted
        FROM promotion_items pi JOIN promotions p ON p.id = pi.promotion_id LEFT JOIN products pr ON pr.code = pi.code
        WHERE pi.code IN (SELECT value FROM json_each(?)) AND p.store_id IN (SELECT value FROM json_each(?))
-         AND p.starts_at <= ? AND p.ends_at > ? AND (p.days IS NULL OR instr(',' || p.days || ',', ?) > 0)`,
+         AND (? OR p.audience = 'all') AND p.starts_at <= ? AND p.ends_at > ? AND (p.days IS NULL OR instr(',' || p.days || ',', ?) > 0)`,
     )
-    .all(JSON.stringify(codes), JSON.stringify(storeIds), now.getTime(), now.getTime(), `,${jerusalemWeekday(now)},`) as RunningPromotion[];
+    .all(JSON.stringify(codes), JSON.stringify(storeIds), restricted ? 1 : 0, now.getTime(), now.getTime(), `,${jerusalemWeekday(now)},`) as RunningPromotion[];
   const byLine = new Map<string, RunningPromotion[]>();
   for (const r of rows) byLine.set(`${r.storeId} ${r.code}`, [...(byLine.get(`${r.storeId} ${r.code}`) ?? []), r]);
   return byLine;

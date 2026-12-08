@@ -152,7 +152,12 @@ documents a cart URL. The two below were found in the shops' own JavaScript, so 
 **Rami Levy** fills the cart: `https://www.rami-levy.co.il/he/basket?items=<EAN>,<qty>;<EAN>,<qty>`. Its `/he/basket` route
 looks the barcodes up (`POST /api/items {"ids":"..","type":"barcode"}`), puts them in a guest cart (store 331 until the
 shopper picks a delivery area) and moves on to checkout. Tested: Bamba x2 and Tnuva milk gave a 13.80 ₪ cart. Weighed
-items: the quantity is divided by the product's `by_kilo_content` (not tested).
+items: the quantity is divided by the product's `by_kilo_content` (not tested). Checked 2026-12-09 in its basket script and
+`/api/items`: the quantity is kept as written (`2.5` stays 2.5, so packs must be whole), loose produce is found by Rami Levy's
+own code, as its online store's file (StoreId 39) writes it (`100`; the branches' files pad it to `7290000000100`). That file is
+what the shop sells: the shop found all 646 of 1000 sampled Rami Levy barcodes the file prices, and 345 of the 354 it does
+not; a cart of a real 21-item list built only from what it prices was found in full, and the cart page held exactly the
+codes `/api/items` found.
 
 **Stor.ai** (formerly Self-Point), the white-label shop behind Tiv Taam, Victory, Fresh Market, Keshet Teamim, Machsanei
 Hashuk, Politzer and Carrefour (also bigdabach.co.il and superalonit.co.il), opens a dialog one tap from the cart:

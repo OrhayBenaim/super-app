@@ -5,8 +5,11 @@
 // template has {items}, filled with `barcode,quantity;...`: Rami Levy's /he/basket fills the cart; the Stor.ai shops'
 // externalCart opens their "add these to cart" dialog. Both are undocumented and found in the shops' own code.
 // onlineStore: the StoreId whose price file is the online shop's (named so in the chain's Stores file, seen 2026-11-04),
-// set only for cart link chains: the cart buys each Product group's product from it. Tiv Taam has a picking store per
-// area and the other Stor.ai shops none, so their carts keep the compared branch's products.
+// set only for cart link chains: what it prices is what the shop sells, so the cart link takes nothing else and a group
+// whose product the shop does not sell buys the group's product from it. Tiv Taam has a picking store per area and the
+// other Stor.ai shops none, so their carts take the compared branch's barcodes unchecked.
+// localCodes: the cart link also takes the chain's own codes, as its online store file writes them (Rami Levy's loose
+// tomato is 100 there and in its shop; the branches' files pad it to 7290000000100).
 const storAi = (domain: string) => `https://${domain}/?externalCart={items}&externalName=Grocer`;
 export type ChainSeed = {
   ids: string[]; // ChainId(s) seen in files; ids[0] is chains.id
@@ -16,11 +19,12 @@ export type ChainSeed = {
   source: { cerberus: string } | { url: string };
   orderUrl: string | null;
   onlineStore?: string;
+  localCodes?: true;
 };
 
 export const chainSeeds: ChainSeed[] = [
   { ids: ["7290027600007"], key: "shufersal", name: "Shufersal", nameHe: "שופרסל", source: { url: "https://prices.shufersal.co.il/" }, orderUrl: "https://www.shufersal.co.il/online/he/" },
-  { ids: ["7290058140886"], key: "rami-levy", name: "Rami Levy", nameHe: "רמי לוי", source: { cerberus: "RamiLevi" }, orderUrl: "https://www.rami-levy.co.il/he/basket?items={items}", onlineStore: "39" },
+  { ids: ["7290058140886"], key: "rami-levy", name: "Rami Levy", nameHe: "רמי לוי", source: { cerberus: "RamiLevi" }, orderUrl: "https://www.rami-levy.co.il/he/basket?items={items}", onlineStore: "39", localCodes: true },
   { ids: ["7290803800003"], key: "yohananof", name: "Yohananof", nameHe: "יוחננוף", source: { cerberus: "yohananof" }, orderUrl: "https://yochananof.co.il/" },
   { ids: ["7290103152017"], key: "osher-ad", name: "Osher Ad", nameHe: "אושר עד", source: { cerberus: "osherad" }, orderUrl: null },
   { ids: ["7290873255550"], key: "tiv-taam", name: "Tiv Taam", nameHe: "טיב טעם", source: { cerberus: "TivTaam" }, orderUrl: storAi("www.tivtaam.co.il") },

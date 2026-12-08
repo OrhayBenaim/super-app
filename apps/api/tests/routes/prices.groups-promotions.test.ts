@@ -182,9 +182,11 @@ describe("Compare: a Product group's pick comes after Promotions", () => {
     expect(l).toMatchObject({ code: m2, name: "מלפפון חממה", unitPrice: 9, price: 9, quantity: 1.5, lineTotal: 9, promotion: p("420", "price", 1, 6, "₪6 לק״ג") });
   });
 
-  it("names a Restricted Promotion's audience on the line", async () => {
+  it("leaves a Restricted Promotion out of the pick: every customer's only", async () => {
     const w = await world([osher([eggL(10), eggM(12)], [{ id: "430", reward: 3, items: [E2], price: 8, club: "1 - המועדון החדש" }])]);
-    expect(await w.groupLine(EGGS)).toMatchObject({ code: E2, lineTotal: 8, promotion: p("430", "price", 1, 8, "₪8 במקום ₪12", "club") });
+    const l = await w.groupLine(EGGS);
+    expect(l).toMatchObject({ code: E1, lineTotal: 10 });
+    expect(l).not.toHaveProperty("promotion");
   });
 
   it("mix-and-match: a bundle over a product line and a group member pools their units", async () => {

@@ -13,19 +13,20 @@ const card = (over: Partial<PromoCard> = {}): PromoCard => ({
 });
 
 describe("promoLines: what a Promotions card shows", () => {
-  it("a sale price: the Promotion price per liter next to the struck Shelf price, and at how many Chains", () => {
-    expect(promoLines(card(), t)).toEqual({ price: "₪4.50 לליטר", shelf: "₪6.50", shelfLabel: "במקום ₪6.50", deal: undefined, restricted: undefined, chains: "ב-2 רשתות" });
-    expect(promoLines(card(), english)).toMatchObject({ price: "₪4.50 a liter", shelfLabel: "instead of ₪6.50", chains: "At 2 chains" });
+  it("a sale price: the Promotion price of a pack next to the struck Shelf price, and at how many Chains", () => {
+    expect(promoLines(card(), t)).toEqual({ price: "₪4.50", shelf: "₪6.50", shelfLabel: "במקום ₪6.50", deal: undefined, restricted: undefined, chains: "ב-2 רשתות" });
+    expect(promoLines(card(), english)).toMatchObject({ price: "₪4.50", shelfLabel: "instead of ₪6.50", chains: "At 2 chains" });
   });
 
-  it("prices a kilo group per kilo and a pack group per pack", () => {
-    expect(promoLines(card({ measure: "kg", promoPrice: 29.9, shelfPrice: 39.9 }), t).price).toBe("₪29.90 לק״ג");
+  it("prices per kilo only what is sold by weight, a pack in a kilo group per pack", () => {
+    expect(promoLines(card({ measure: "kg", soldBy: "weight", promoPrice: 29.9, shelfPrice: 39.9 }), t).price).toBe("₪29.90 לק״ג");
+    expect(promoLines(card({ measure: "kg", promoPrice: 9.5, shelfPrice: 13.9 }), t).price).toBe("₪9.50");
     expect(promoLines(card({ measure: "unit", size: 12, promoPrice: 10.9, shelfPrice: 12.9 }), t).price).toBe("₪10.90");
   });
 
   it("words a set Promotion's reward, since its price is averaged over the set", () => {
-    const bundle = card({ measure: "kg", kind: "bundle", minQty: 3, amount: 9, promoPrice: 37.5, shelfPrice: 50, chainCount: 1 });
-    expect(promoLines(bundle, t)).toMatchObject({ price: "₪37.50 לק״ג", deal: "3 ב-₪9.00", chains: "ברשת אחת" });
+    const bundle = card({ measure: "kg", kind: "bundle", minQty: 3, amount: 9, promoPrice: 3, shelfPrice: 4, chainCount: 1 });
+    expect(promoLines(bundle, t)).toMatchObject({ price: "₪3.00", deal: "3 ב-₪9.00", chains: "ברשת אחת" });
     expect(promoLines(bundle, english)).toMatchObject({ deal: "3 for ₪9.00", chains: "At 1 chain" });
     expect(promoLines(card({ kind: "nth", minQty: 2, amount: 100 }), t).deal).toBe("1+1");
   });
@@ -66,18 +67,18 @@ describe("loadedCards", () => {
 });
 
 const chain = (over: Partial<ChainPromo> = {}): ChainPromo => ({
-  chainId: "7290058140886", promoPrice: 4.5, shelfPrice: 6.5, saving: 31, kind: "price", minQty: 1, amount: 4.5, audience: "all",
+  chainId: "7290058140886", store: { name: "תלפיות", distanceKm: 1.24, lat: 31.75, lng: 35.21 }, promoPrice: 4.5, shelfPrice: 6.5, saving: 31, kind: "price", minQty: 1, amount: 4.5, audience: "all",
   text: "₪4.50 במקום ₪6.50", ...over,
 });
 
 describe("chainLine: one Chain's Promotion under a Product on its product page", () => {
-  it("a priced one: the Promotion price next to the Shelf price, read as 'instead of', and its reward in words", () => {
+  it("a priced one: its branch and distance (a Waze link), the Promotion price next to the Shelf price, read as 'instead of', and its reward in words", () => {
     expect(chainLine(chain(), "רמי לוי", "unit", t)).toEqual({
-      price: "₪4.50", shelf: "₪6.50", text: "מחיר מבצע", restricted: undefined, info: false,
-      label: "רמי לוי, ₪4.50, במקום ₪6.50, מחיר מבצע",
+      branch: "תלפיות · 1.2 ק״מ", price: "₪4.50", shelf: "₪6.50", text: "מחיר מבצע", restricted: undefined, info: false,
+      label: "ניווט לרמי לוי תלפיות ב-Waze, ₪4.50, במקום ₪6.50, מחיר מבצע",
     });
     expect(chainLine(chain({ kind: "bundle", minQty: 3, amount: 9, promoPrice: 3, shelfPrice: 4 }), "Rami Levy", "unit", english)).toMatchObject({
-      price: "₪3.00", shelf: "₪4.00", text: "3 for ₪9.00", label: "Rami Levy, ₪3.00, instead of ₪4.00, 3 for ₪9.00",
+      price: "₪3.00", shelf: "₪4.00", text: "3 for ₪9.00", branch: "תלפיות · 1.2 km", label: "Navigate to Rami Levy תלפיות in Waze, ₪3.00, instead of ₪4.00, 3 for ₪9.00",
     });
   });
 
@@ -90,21 +91,27 @@ describe("chainLine: one Chain's Promotion under a Product on its product page",
     ["card", "בכרטיס אשראי", "With a credit card"],
     ["coupon", "עם קופון", "With a coupon"],
   ] as const)("labels a Promotion Restricted to %s", (audience, hebrew, english_) => {
-    expect(chainLine(chain({ audience }), "רמי לוי", "unit", t)).toMatchObject({ restricted: hebrew, label: `רמי לוי, ₪4.50, במקום ₪6.50, מחיר מבצע, ${hebrew}` });
+    expect(chainLine(chain({ audience }), "רמי לוי", "unit", t)).toMatchObject({ restricted: hebrew, label: `ניווט לרמי לוי תלפיות ב-Waze, ₪4.50, במקום ₪6.50, מחיר מבצע, ${hebrew}` });
     expect(chainLine(chain({ audience }), "Rami Levy", "unit", english).restricted).toBe(english_);
   });
 
   it("shows the Chain's own description when there is no price we can work out", () => {
     const info = chain({ kind: "info", minQty: 0, amount: 0, promoPrice: null, shelfPrice: null, saving: null, text: "1+1 על קפה נמס" });
     expect(chainLine(info, "ויקטורי", "unit", english)).toEqual({
-      price: undefined, shelf: undefined, text: "1+1 על קפה נמס", restricted: undefined, info: true, label: "ויקטורי, 1+1 על קפה נמס",
+      branch: "תלפיות · 1.2 km", price: undefined, shelf: undefined, text: "1+1 על קפה נמס", restricted: undefined, info: true,
+      label: "Navigate to ויקטורי תלפיות in Waze, 1+1 על קפה נמס",
     });
+  });
+
+  it("gives a store under a kilometre away in metres", () => {
+    expect(chainLine(chain({ store: { name: "תלפיות", distanceKm: 0.35, lat: 31.75, lng: 35.21 } }), "רמי לוי", "unit", t).branch).toBe("תלפיות · 350 מ׳");
   });
 });
 
 describe("pageSubtitle", () => {
   it("says at how many Chains the group is on a Promotion and from what price", () => {
-    expect(pageSubtitle(card({ chainCount: 4 }), t)).toBe("מבצעים ב-4 רשתות · מ-₪4.50 לליטר");
+    expect(pageSubtitle(card({ chainCount: 4 }), t)).toBe("מבצעים ב-4 רשתות · מ-₪4.50");
+    expect(pageSubtitle(card({ measure: "kg", soldBy: "weight", promoPrice: 29.9 }), t)).toBe("מבצעים ב-2 רשתות · מ-₪29.90 לקילו");
     expect(pageSubtitle(card({ chainCount: 1, measure: "unit", promoPrice: 10.9 }), english)).toBe("Promotions at 1 chain · from ₪10.90");
     expect(pageSubtitle(card({ promoPrice: null }), t)).toBe("מבצעים ב-2 רשתות");
   });

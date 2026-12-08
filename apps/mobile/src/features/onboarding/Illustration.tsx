@@ -165,7 +165,7 @@ export function ShareList({ stage }: StageProps) {
 
 const sampleStore: StoreResult = {
   storeId: "", chainId: "", chainName: "", storeName: "", address: "", city: "",
-  lat: 0, lng: 0, distanceKm: 1.2, total: 21.7, matched: 3, missingCodes: [], items: [], orderUrl: "https://example.com", fillsCart: false,
+  lat: 0, lng: 0, distanceKm: 1.2, total: 21.7, matched: 3, missingCodes: [], items: [], orderUrl: "https://example.com", fillsCart: true, cartMissing: [],
 };
 
 /** The real Compare hero with sample numbers. */
@@ -174,7 +174,7 @@ export function Cheapest() {
   const store: StoreResult = { ...sampleStore, chainName: t("onboarding.sample.chain"), storeName: t("onboarding.sample.branch") };
   return (
     <View style={{ flex: 1, paddingTop: space[3] }}>
-      <BestStore store={store} basketSize={4} missing={1} saving={{ amount: 1.2, chainName: t("onboarding.sample.other") }} listText="" onShowBreakdown={noop} />
+      <BestStore store={store} basketSize={4} missing={1} inCart={4} saving={{ amount: 1.2, chainName: t("onboarding.sample.other") }} listText="" onShowBreakdown={noop} />
       <PriceMascot />
     </View>
   );

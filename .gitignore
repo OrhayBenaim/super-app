@@ -23,6 +23,7 @@ npm-debug.*
 apps/mobile/.impeccable/mocks/
 apps/mobile/.impeccable/review/
 apps/mobile/.impeccable/questions/
+**/.impeccable/hook.cache.json
 
 # Local git worktrees
 .worktree/

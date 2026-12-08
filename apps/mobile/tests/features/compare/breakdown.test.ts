@@ -5,7 +5,7 @@ vi.mock("expo-secure-store", () => ({ getItem: () => null, setItemAsync: vi.fn()
 vi.mock("@/lib/analytics", () => ({ Events: {}, track: vi.fn() }));
 vi.mock("@/lib/strings", () => ({ t: (k: string) => k }));
 
-import { breakdown, missingCount } from "@/features/compare/breakdown";
+import { breakdown, cartCount, missingCount } from "@/features/compare/breakdown";
 import type { BasketDeal, StoreResult } from "@/features/compare/sort";
 import type { Item } from "@/features/lists/api";
 
@@ -197,5 +197,17 @@ describe("missingCount", () => {
   it("counts items the store doesn't price and unmatched items", () => {
     const items = [item("a", { productCode: "1" }), item("b", { productCode: "2" }), item("c")];
     expect(missingCount(items, store([{ code: "1", price: 1, quantity: 1, lineTotal: 1 }]))).toBe(2);
+  });
+});
+
+describe("cartCount", () => {
+  const items = [item("a", { productCode: "1" }), item("b", { productCode: "1" }), item("c", { groupRef: "בננה|kg" }), item("d", { productCode: "2" }), item("e")];
+
+  it("counts List items the cart link takes: not the ones it leaves out, nor unmatched ones", () => {
+    expect(cartCount(items, { fillsCart: true, cartMissing: ["2"] })).toBe(3);
+  });
+
+  it("is none when the shop fills no cart", () => {
+    expect(cartCount(items, { fillsCart: false, cartMissing: [] })).toBe(0);
   });
 });
