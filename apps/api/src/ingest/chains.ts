@@ -5,10 +5,11 @@
 // template has {items}, filled with `barcode,quantity;...`: Rami Levy's /he/basket fills the cart; the Stor.ai shops'
 // externalCart opens their "add these to cart" dialog. Both are undocumented and found in the shops' own code.
 // onlineStore: the StoreId whose price file is the online shop's (named so in the chain's Stores file, seen 2026-11-04),
-// set only for cart link chains: the cart buys each Product group's product from it. Tiv Taam has a picking store per
-// area and the other Stor.ai shops none, so their carts keep the compared branch's products.
-// localCodes: the cart link also takes the chain's own produce codes, unpadded (Rami Levy's tomato 7290000000100 is 100;
-// 10 of the 14 produce codes on a real list were found by its /api/items barcode lookup, 2026-12-09).
+// set only for cart link chains: what it prices is what the shop sells, so the cart link takes nothing else and a group
+// whose product the shop does not sell buys the group's product from it. Tiv Taam has a picking store per area and the
+// other Stor.ai shops none, so their carts take the compared branch's barcodes unchecked.
+// localCodes: the cart link also takes the chain's own codes, as its online store file writes them (Rami Levy's loose
+// tomato is 100 there and in its shop; the branches' files pad it to 7290000000100).
 const storAi = (domain: string) => `https://${domain}/?externalCart={items}&externalName=Grocer`;
 export type ChainSeed = {
   ids: string[]; // ChainId(s) seen in files; ids[0] is chains.id

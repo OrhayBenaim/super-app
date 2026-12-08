@@ -45,6 +45,9 @@ type Line = {
 };
 type GroupLine = Line & { ref: string; name: string; size: number; unitPrice?: number };
 
+/** A product's code in its chain's online store file: the same, but a chain's own produce code unpadded (Rami Levy's 7290000000100 is 100 there, and in its shop). */
+const onlineCode = (code: string) => code.replace(/:7290000(\d{6})$/, (_, n: string) => `:${Number(n)}`);
+
 /** Quantities summed per key (two items matched to one product), in first-seen order. */
 const sumByKey = (entries: { key: string; quantity: number }[]) => {
   const sums = new Map<string, number>();
@@ -90,27 +93,19 @@ export function compareStores(db: Db, query: z.infer<typeof compareBody>, now: D
   }
 
   const promos = runningPromotions(db, [...byStore.keys()], wantedCodes, now);
-  // The online stores' prices of the groups' products: a cart link buys each group's product from its chain's online store.
+  // The online stores' prices of the list's products: an online store's price file is what its shop sells (every one of
+  // 646 sampled barcodes it prices, Rami Levy's shop found, 2026-12-09), so a cart link takes only what it prices. An
+  // online store not ingested yet holds back nothing.
   const onlineIds = [...new Set([...byStore.values()].flatMap((s) => (s.row.onlineStoreId ? [s.row.onlineStoreId] : [])))];
-  const online = new Map<string, Map<string, number>>();
-  if (groups.length && onlineIds.length) {
-    const memberCodes = [...new Set(groups.flatMap((g) => g.members.map((m) => m.code)))];
+  const online = new Map<string, Map<string, number>>(
+    (db.$client.prepare("SELECT id FROM stores WHERE id IN (SELECT value FROM json_each(?))").all(JSON.stringify(onlineIds)) as { id: string }[]).map((s) => [s.id, new Map()]),
+  );
+  if (online.size) {
     const onlineRows = db.$client
       .prepare("SELECT store_id AS storeId, code, price FROM prices WHERE store_id IN (SELECT value FROM json_each(?)) AND code IN (SELECT value FROM json_each(?))")
-      .all(JSON.stringify(onlineIds), JSON.stringify(memberCodes)) as { storeId: string; code: string; price: number }[];
-    for (const r of onlineRows) online.set(r.storeId, (online.get(r.storeId) ?? new Map()).set(r.code, r.price));
+      .all(JSON.stringify([...online.keys()]), JSON.stringify([...new Set(wantedCodes.map(onlineCode))])) as { storeId: string; code: string; price: number }[];
+    for (const r of onlineRows) online.get(r.storeId)!.set(r.code, r.price);
   }
-  /** The group's barcoded product the online store prices cheapest (per kilo or liter for those groups), and how many to buy. */
-  const onlinePick = (g: (typeof groups)[number], prices: Map<string, number> | undefined) => {
-    let best: { code: string; quantity: number; each: number } | undefined;
-    for (const m of g.members) {
-      const price = prices?.get(m.code);
-      if (price === undefined || m.code.includes(":")) continue;
-      const each = g.byQuantity ? price / m.size : price;
-      if (!best || each < best.each) best = { code: m.code, quantity: g.byQuantity ? (g.perStep * g.quantity) / m.size : g.quantity, each };
-    }
-    return best;
-  };
   // Weighed products go in a cart by the kilo; every other product in whole packs.
   const weighed = new Set([
     ...groups.flatMap((g) => g.members.filter((m) => m.isWeighted).map((m) => m.code)),
@@ -142,23 +137,35 @@ export function compareStores(db: Db, query: z.infer<typeof compareBody>, now: D
     const have = new Set(items.map((i) => ("ref" in i ? i.ref : i.code)));
     have.forEach((k) => carried.add(k));
     // The chain's online shop takes `code,quantity;...` (docs/research/price-data.md section 6): each line's product as
-    // priced here, so the cart holds what the breakdown shows. A group this store is missing, or whose product here no shop
-    // knows, buys the product the chain's online store prices cheapest, by Shelf price (Promotions are the shop's to apply).
+    // priced here, so the cart holds what the breakdown shows. A group this store is missing, or whose product here the
+    // shop does not sell, buys the product the chain's online store prices cheapest, by Shelf price (Promotions are the
+    // shop's to apply).
     const localCodes = chainSeeds.find((c) => c.ids[0] === row.chainId)?.localCodes;
-    /** The code the shop's cart link takes: a barcode, or the chain's own produce code where its shop knows it, unpadded. */
+    const onlinePrices = online.get(row.onlineStoreId ?? "");
+    /** The code the shop's cart link takes, or none: a barcode, or the chain's own code where its shop takes those; one its online store prices, when it has one. */
     const shopCode = (code: string) => {
-      const [chain, local] = code.split(":");
-      if (local === undefined) return chain;
-      const own = localCodes ? /^7290000(\d{6})$/.exec(local)?.[1] : undefined;
-      return own && String(Number(own));
+      const key = onlineCode(code);
+      if (onlinePrices && !onlinePrices.has(key)) return undefined;
+      const [barcode, local] = key.split(":");
+      return local === undefined ? barcode : localCodes ? local : undefined;
+    };
+    /** The group's product the shop sells that the online store prices cheapest (per kilo or liter for those groups), and how many to buy. */
+    const onlinePick = (g: (typeof groups)[number]) => {
+      let best: { code: string; quantity: number; each: number } | undefined;
+      for (const m of g.members) {
+        const price = onlinePrices?.get(onlineCode(m.code));
+        if (price === undefined || !shopCode(m.code)) continue;
+        const each = g.byQuantity ? price / m.size : price;
+        if (!best || each < best.each) best = { code: m.code, quantity: g.byQuantity ? (g.perStep * g.quantity) / m.size : g.quantity, each };
+      }
+      return best;
     };
     const bought = new Map(groupLines.map(({ g }, j) => [g.ref, lines[products.length + j]!]));
-    const onlinePrices = online.get(row.onlineStoreId ?? "");
     const picks = [
       ...lines.slice(0, products.length).map((l) => ({ key: l.code, pick: l })),
       ...groups.map((g) => {
         const here = bought.get(g.ref);
-        return { key: g.ref, pick: here && shopCode(here.code) ? here : onlinePick(g, onlinePrices) };
+        return { key: g.ref, pick: here && shopCode(here.code) ? here : onlinePick(g) };
       }),
     ];
     const cart = picks.flatMap(({ key, pick }) => {

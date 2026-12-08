@@ -491,21 +491,23 @@ describe("product groups: compare", () => {
 
 // Last in the file: Rami Levy's online store (StoreId 39, no location) changes the groups' store counts that search reports.
 describe("product groups: cart link from the chain's online store", () => {
-  it("buys each group's product as priced at the branch, and one the branch is missing from the online store", async () => {
+  it("puts in the cart only what the online store prices: the branch's product, else the group's cheapest online", async () => {
     ingestStores(deps, "rami-levy", storesXml(RAMI, "39", "מרלוג אינטרנט"));
     ingestPrices(deps, "rami-levy", pricesXml(RAMI, [
-      [eggRamiL, "ביצים L 12 יח", 15],
-      [eggShufM, "ביצים M 12 יח", 14], // cheaper online, but the cart keeps the branch's dozen
-      ["e1", "ביצים L 12 יח", 1], // cheapest, but a chain-local code no shop knows
-      [riceRami, "אורז בסמטי רמי לוי", 11, kg],
-      [riceSugat, "אורז בסמטי סוגת", 5, g500], // cheaper a kilo online; the cart keeps the branch's too
+      [eggRamiL, "ביצים L 12 יח", 15], // the branch's dozen, sold online: it stays
+      [eggShufM, "ביצים M 12 יח", 14], // cheaper online, but the cart keeps the branch's
+      [riceSugat, "אורז בסמטי סוגת", 5, g500], // the branch's 1 kg pack is not sold online: this half-kilo one goes instead
+      ["5", "בננה במשקל", 6.5, W], // the branch's banana, written unpadded as the shop takes it
       [miaCoarse, "בורגול גס מיה", 3.6, g500], // the branch has none: the one in the cart, one of the half-kilo packs the Item counts
     ], "39"));
     const r = await compare({ groups: [{ ref: "ביצ|unit|12", quantity: 2 }, { ref: "חלב|l" }, { ref: "אורז|kg" }, { ref: "בננה|kg", quantity: 1.5 }, { ref: "בורגול|kg" }] });
-    const items = `${eggRamiL},2;${milk1},1;${riceRami},1;5,1.5;${miaCoarse},1`;
+    // no milk is sold online, so the branch's milk is left out and named
+    const items = `${eggRamiL},2;${riceSugat},1;5,1.5;${miaCoarse},1`;
     const rami = store(r, "Rami Levy");
-    expect(rami).toMatchObject({ matched: 4, missingCodes: ["בורגול|kg"], orderUrl: `https://www.rami-levy.co.il/he/basket?items=${encodeURIComponent(items)}`, fillsCart: true, cartMissing: [] });
+    expect(rami).toMatchObject({ matched: 4, missingCodes: ["בורגול|kg"], orderUrl: `https://www.rami-levy.co.il/he/basket?items=${encodeURIComponent(items)}`, fillsCart: true, cartMissing: ["חלב|l"] });
     expect(groupItem(rami)).toMatchObject({ code: eggRamiL, price: 15 }); // the branch's lines are still its own
     expect(r.stores.map((s) => s.storeName)).not.toContain("מרלוג אינטרנט"); // no location, never compared
+    // a product line too: the branch's milk is not sold online
+    expect(store(await compare({ items: q([milk1, eggRamiL]) }), "Rami Levy")).toMatchObject({ cartMissing: [milk1], orderUrl: `https://www.rami-levy.co.il/he/basket?items=${encodeURIComponent(`${eggRamiL},1`)}` });
   });
 });
