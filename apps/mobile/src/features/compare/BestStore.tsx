@@ -31,6 +31,14 @@ export function BestStore({ store, basketSize, missing, saving, listText, onShow
   const coverage = missing
     ? fmt(t("compare.coverage.partial"), { n: basketSize - missing, m: basketSize, missing })
     : fmt(t("compare.breakdown.row"), { n: basketSize });
+  // Said before the tap: what Order online will put in the cart, so a shorter cart is no surprise.
+  const orderNote = !store.orderUrl
+    ? t("compare.noShop")
+    : !store.fillsCart
+      ? t("compare.copyFirst")
+      : store.cartCount < basketSize
+        ? fmt(t("compare.cartPartial"), { n: store.cartCount, m: basketSize })
+        : null;
 
   const selected = (action: "navigate" | "order") => track(Events.compareStoreSelected, { chainId: store.chainId, action });
   const order = async () => {
@@ -74,9 +82,9 @@ export function BestStore({ store, basketSize, missing, saving, listText, onShow
             void openWaze(store.lat, store.lng);
           }} />
           <Button title={t("compare.order")} analyticsName={Taps.compareOrder} variant="plain" disabled={!store.orderUrl} onPress={order} />
-          {!store.orderUrl && (
+          {orderNote && !copied && (
             <Text variant="footnote" color="labelSecondary" style={{ textAlign: "center" }}>
-              {t("compare.noShop")}
+              {orderNote}
             </Text>
           )}
           {copied && (

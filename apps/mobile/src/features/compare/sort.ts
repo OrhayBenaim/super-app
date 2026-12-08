@@ -26,6 +26,8 @@ export type StoreResult = {
   orderUrl: string | null;
   /** orderUrl puts this store's priced lines in the shop's cart (or one tap from it), so the list needs no copying. */
   fillsCart: boolean;
+  /** The lines orderUrl puts in the cart (0 unless fillsCart): fewer than the list when the shop cannot take some (weighed produce). */
+  cartCount: number;
 };
 export type BasketDeal = Promotion & { minPurchase: number; saving: number; codes: string[] };
 /** What a line prices, as the List's items name it (matchKey): a group line by its ref, a product line by its code. */
