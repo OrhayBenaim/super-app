@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "src/pages/privacy.html"
+        ],
+        "createdAt": "2026-11-28T22:17:12.144Z",
+        "reason": "design system: privacy.html body uses tokens.json body type (size 17 / lineHeight 22), matching the app on purpose"
+      }
+    ]
+  }
+}
