@@ -9,13 +9,13 @@ import { Text } from "./Text";
 /**
  * Body of a sheet route (a Stack screen with `presentation: "formSheet"`, see app/_layout): gutters and the bottom inset.
  * Never taller than the screen under the status bar, so a child with `flexShrink` shrinks instead of running off-screen;
- * space[5] spares iOS's gap above its largest sheet.
+ * space[5] spares iOS's gap above its largest sheet. `scrolls`: it is a ScrollView's content, so it has no cap (one would cut off the scroll's end).
  */
-export function Sheet({ children }: { children: ReactNode }) {
+export function Sheet({ children, scrolls }: { children: ReactNode; scrolls?: boolean }) {
   const { space } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  return <View style={{ maxHeight: height - insets.top - space[5], paddingTop: space[3], paddingHorizontal: space[5], paddingBottom: insets.bottom + space[5], gap: space[4] }}>{children}</View>;
+  return <View style={{ maxHeight: scrolls ? undefined : height - insets.top - space[5], paddingTop: space[3], paddingHorizontal: space[5], paddingBottom: insets.bottom + space[5], gap: space[4] }}>{children}</View>;
 }
 
 type NavAction = { title: string; analyticsName: TapName; onPress: () => void; disabled?: boolean };

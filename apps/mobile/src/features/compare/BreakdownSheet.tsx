@@ -90,7 +90,7 @@ export function BreakdownSheet() {
   return (
     // Nested scrolling: without it, Android's sheet takes a downward drag to close instead of scrolling back up.
     <ScrollView nestedScrollEnabled>
-      <Sheet>
+      <Sheet scrolls>
         <SheetHeader title={fmt(t("compare.breakdown.title"), { store: store.chainName })} end={{ title: t("common.done"), analyticsName: Taps.commonDone, onPress: () => router.back() }} />
         <Group footer={priced.some((p) => p.info?.length) ? `${t("compare.breakdown.footer")} ${t("compare.breakdown.infoFooter")}` : t("compare.breakdown.footer")}>
           {priced.map(({ item, price: each, lineTotal, shelfTotal, promotion, ...rest }) => (

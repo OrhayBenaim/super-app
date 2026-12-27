@@ -323,6 +323,8 @@ All components are iOS standard in structure; Grocer's expression is color assig
 - **Nav bar:** large titles on top-level screens; trailing / leading nav items in tint (☰, share, add, radius and Chain pull-downs), each with a 44pt target.
 - **Sheets:** standard iOS sheets on Sheet Surface, 16pt top radius, grabber in Control Outline, over the Scrim. Used for edit item, what's missing and share. The scan sheet swaps its camera for the Product view in place (200ms fade). Category picker and product match push inside the edit-item sheet; join a list pushes inside the share sheet (back = "חזרה"); so does Lists you joined, from a second row in the same group as Join (count as its value, hidden at 0, chevron): one Row per List where the User is a Member (never one they own), oldest first, with the member count under the name and a red "עזיבה" text button at the end (44pt target), then a footnote that leaving needs a new invite to come back. Leave asks first with a system alert naming the List; leaving another List removes its row and the view stays, leaving the current List closes the sheet. With none, an empty state with "Join another list", which swaps to the Join view in the same sheet. New list pushes a name view inside the Lists sheet (empty focused field, Back and Create). Pull-down menus (the Compare radius, the Contact us Topic) are native menus, not sheets.
 
+- **Location disclosure (Android):** a system alert before every location prompt, as Google Play requires (Figma section 10, option C). Only its two buttons close it; "לא עכשיו" leads to no prompt. iOS shows only its own prompt.
+
 ### Icons
 - Lucide at 1.75 stroke on a 24 grid (matches `lucide-react-native`). Color always from a token. Directional icons flip in RTL.
 
