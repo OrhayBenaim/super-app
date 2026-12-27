@@ -1,6 +1,8 @@
 import * as Location from "expo-location";
+import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useState } from "react";
-import { Linking } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
+import { t } from "@/lib/strings";
 
 export type Coords = { lat: number; lng: number };
 type State =
@@ -11,15 +13,45 @@ type State =
 
 const toCoords = (l: Location.LocationObject): Coords => ({ lat: l.coords.latitude, lng: l.coords.longitude });
 
+/** Set once the User said "not now" to the disclosure: it then shows only when they ask for location themselves. */
+const DISCLOSURE_DECLINED_KEY = "locationDisclosureDeclined";
+
+/**
+ * Google Play's prominent disclosure, which must come right before every Android location prompt: what is collected, why,
+ * and that it goes on with the app closed. True when the User agrees; only a button answers it. iOS has its own prompt text.
+ */
+function agreesToDisclosure() {
+  if (Platform.OS !== "android") return Promise.resolve(true);
+  return new Promise<boolean>((resolve) =>
+    Alert.alert(
+      t("location.disclosure.title"),
+      t("location.disclosure.body"),
+      [
+        { text: t("location.disclosure.decline"), style: "cancel", onPress: () => resolve(false) },
+        { text: t("location.disclosure.agree"), onPress: () => resolve(true) },
+      ],
+      { cancelable: false },
+    ),
+  );
+}
+
+/** The first-time ask: disclosure, then the prompt. `unanswered` comes back when the User says "not now", now or before. */
+async function firstPrompt(unanswered: Location.LocationPermissionResponse) {
+  if (SecureStore.getItem(DISCLOSURE_DECLINED_KEY)) return unanswered;
+  if (await agreesToDisclosure()) return Location.requestForegroundPermissionsAsync();
+  await SecureStore.setItemAsync(DISCLOSURE_DECLINED_KEY, "1");
+  return unanswered;
+}
+
 let pendingPrompt: Promise<Location.LocationPermissionResponse> | undefined;
 /** Reads the foreground permission; if it was never answered, asks. Home is the first signed-in screen, so that's where the prompt shows. Concurrent callers share one prompt. */
 export async function foregroundPermission() {
   const p = await Location.getForegroundPermissionsAsync();
   if (p.status !== Location.PermissionStatus.UNDETERMINED) return p;
-  return (pendingPrompt ??= Location.requestForegroundPermissionsAsync().finally(() => (pendingPrompt = undefined)));
+  return (pendingPrompt ??= firstPrompt(p).finally(() => (pendingPrompt = undefined)));
 }
 
-/** Foreground location: checks permission on mount (asking the first time), `request()` asks (or opens Settings when the OS won't ask again). */
+/** Foreground location: checks permission on mount (asking the first time), `request()` asks after the disclosure (or opens Settings when the OS won't ask again). */
 export function useLocation() {
   const [state, setState] = useState<State>({ status: "checking" });
 
@@ -47,6 +79,7 @@ export function useLocation() {
   }, [handle]);
 
   const request = useCallback(async () => {
+    if (!(await agreesToDisclosure())) return;
     if (state.status === "denied" && !state.canAskAgain) return Linking.openSettings();
     await handle(await Location.requestForegroundPermissionsAsync());
   }, [state, handle]);
@@ -93,8 +126,9 @@ export async function currentFix(): Promise<(Coords & { speedKmh: number | null 
   }
 }
 
-/** Foreground first (Android requires it), then "Always". */
+/** The disclosure, then foreground (Android requires it first), then "Always". */
 export async function requestBackgroundPermission() {
+  if (!(await agreesToDisclosure())) return false;
   const fg = await Location.requestForegroundPermissionsAsync();
   if (!fg.granted) return false;
   return (await Location.requestBackgroundPermissionsAsync()).granted;
