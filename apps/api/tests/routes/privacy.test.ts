@@ -13,6 +13,9 @@ describe("GET /privacy", () => {
     expect(page.indexOf('<article id="he">')).toBeLessThan(page.indexOf('<article id="en" lang="en" dir="ltr">'));
     for (const vendor of ["Sentry", "PostHog", "Resend"]) expect(page).toContain(vendor);
     expect(page).toContain("mailto:privacy@otterstory.club");
+    // Nearby alerts send the location with the app closed; Google Play compares this page with the in-app disclosure.
+    expect(page).toContain("גם כשהאפליקציה סגורה או לא בשימוש");
+    expect(page).toContain("even when the app is closed or not in use");
     // Both sections link the deletion page at both of its Data safety URLs.
     for (const href of ['href="/delete-account"', 'href="/delete-data"']) expect(page.split(href)).toHaveLength(3);
   });
